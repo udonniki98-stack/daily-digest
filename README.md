@@ -73,8 +73,11 @@ GitHub Actions で動くので、サーバーは不要です。
 
 ## カスタマイズ
 `config.yaml` を編集するだけです。
-- `summary.enabled` … `false`（初期値）なら要約せず「見出し＋URL」をソースごとに並べて送ります（無料・APIキー不要）。`true` にすると Claude で要約します（`ANTHROPIC_API_KEY` が必要）
-- `summary.headlines_per_source` … 要約なしのとき、1ソースあたり何件並べるか
+- **しくみ**：毎朝、ニュース（ジャンル別）とマイフィードを1枚のページ（GitHub Pages）にまとめ、LINEにはジャンルごとの見出し数件と、そのページへのリンクだけを送ります
+- `genres` … ジャンルの並び順。各ソースの `genre:` にここの名前を書くと、そのジャンルに入ります（書かないと「その他」）
+- `page.items_per_genre` … ページに載せる、1ジャンルあたりの件数
+- `summary.enabled` … `false`（初期値）なら要約しません（無料・APIキー不要）。`true` にすると Claude で要約します（`ANTHROPIC_API_KEY` が必要）
+- `summary.line_items_per_genre` … 要約なしのとき、LINEに載せる1ジャンルあたりの見出し数
 - `summary.interests` … 自分の関心を具体的に書くほど、要約の取捨選択が良くなります
 - `google_news.keywords` … 追いたいキーワード
 - `rss.feeds` … 好きなサイトのRSS（note、Qiita、はてブ、各社ブログなど）

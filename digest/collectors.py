@@ -87,22 +87,32 @@ def _from_feed(source_name, url, limit):
 def collect_rss(cfg, limit):
     items = []
     for f in cfg.get("feeds") or []:
-        items += _safe(f"RSS:{f['name']}", _from_feed, f["name"], f["url"], limit)
+        found = _safe(f"RSS:{f['name']}", _from_feed, f["name"], f["url"], limit)
+        for it in found:
+            it["genre"] = f.get("genre")
+        items += found
     return items
 
 
 def collect_google_news(cfg, limit):
     items = []
-    for kw in cfg.get("keywords") or []:
+    for entry in cfg.get("keywords") or []:
+        # 文字列だけ、または {keyword: ..., genre: ...} のどちらでも書ける
+        kw = entry.get("keyword") if isinstance(entry, dict) else entry
+        genre = entry.get("genre") if isinstance(entry, dict) else None
         q = urllib.parse.quote(f"{kw} when:1d")
         params = f"?q={q}&hl=ja&gl=JP&ceid=JP:ja"
         found = _safe(
             f"GoogleNews:{kw}", _from_feed, f"Googleニュース「{kw}」",
             f"https://news.google.com/rss/search{params}", limit,
         )
-        # 記事のURLはとても長いので、見出し一覧ではこの検索結果ページへのリンク1本で代用する
         for it in found:
+            # Googleニュースの見出しは「記事タイトル - 媒体名」なので分ける
+            if " - " in it["title"]:
+                it["title"], it["publisher"] = it["title"].rsplit(" - ", 1)
+            # 記事URLはとても長いので、LINEではこの検索結果ページへのリンクで代用する
             it["source_url"] = f"https://news.google.com/search{params}"
+            it["genre"] = genre
         items += found
     return items
 
@@ -356,16 +366,31 @@ def collect_sections(sections, limit, lookback_hours):
     cutoff = time.time() - lookback_hours * 3600
     items = []
     for key, section in sections.items():
-        items += COLLECTORS[key](section, limit)
+        found = COLLECTORS[key](section, limit)
+        for it in found:  # ソース単位の genre（hackernews など）。個別に決まっていればそちらを優先
+            if not it.get("genre"):
+                it["genre"] = section.get("genre")
+        items += found
 
-    # 期間外を除外（日時不明のものは残す）＆URLで重複排除
+    # 期間外を除外（日時不明のものは残す）＆URLと見出しで重複排除
     seen, result = set(), []
     for it in items:
         if it["published"] and it["published"].timestamp() < cutoff:
             continue
-        key = it["url"] or it["title"]
-        if key in seen:
+        keys = {it["url"] or it["title"], _title_key(it["title"])} - {""}
+        if keys & seen:
             continue
-        seen.add(key)
+        seen |= keys
         result.append(it)
     return result
+
+
+_TRAILING_PAREN = re.compile(r"\s*[（(][^（）()]*[)）]\s*$")
+_NOT_WORD = re.compile(r"[\s　「」『』【】\[\]！!？?、。,.・:：\-－―]")
+
+
+def _title_key(title):
+    """媒体違いで同じ記事が並ぶのを防ぐための見出しキー（末尾の「（媒体名）」や記号・空白を除いた先頭25字）。"""
+    t = _TRAILING_PAREN.sub("", title or "")
+    t = _NOT_WORD.sub("", t)
+    return f"title:{t[:25]}" if len(t) >= 10 else ""

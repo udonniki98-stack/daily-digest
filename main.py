@@ -1,4 +1,6 @@
-"""デイリーダイジェスト: 収集 → 要約 → LINE送信（＋自分専用ページの生成）
+"""デイリーダイジェスト: 収集 → ページ生成（ニュース＋マイフィード）→ LINE送信
+
+LINEには「ジャンルごとの見出し数件＋ページへのリンク1本」だけを送り、全部はページで見る。
 
 使い方:
     python main.py            # 本番（LINEに送信）
@@ -17,25 +19,11 @@ import yaml
 
 from digest import feed_page
 from digest.collectors import collect_all, collect_my_feed, issues_text
-from digest.headlines import format_headlines
+from digest.headlines import format_line
 from digest.line import push
 from digest.summarize import summarize
 
 JST = timezone(timedelta(hours=9))
-
-
-def build_my_feed(config):
-    """自分専用ページを生成し、LINEに添える一言を返す。"""
-    feed_cfg = config.get("my_feed") or {}
-    if not feed_cfg.get("enabled"):
-        return ""
-    print("■ マイフィード収集中…")
-    items = collect_my_feed(feed_cfg)
-    days = feed_cfg.get("days", 3)
-    path = feed_page.write(items, "site", feed_cfg.get("title", "マイフィード"), days)
-    print(f"■ マイフィード {len(items)} 件 → {path}")
-    url = os.getenv("FEED_URL") or feed_cfg.get("page_url")
-    return f"\n\n📌 マイフィード（{len(items)}件）\n{url}" if url else ""
 
 
 def main():
@@ -46,23 +34,38 @@ def main():
     dry_run = args.dry_run or os.getenv("DRY_RUN") == "1"
 
     config = yaml.safe_load(Path(args.config).read_text(encoding="utf-8"))
-    date_label = datetime.now(JST).strftime("%Y/%m/%d")
-
-    feed_note = build_my_feed(config)
-
-    print("■ 収集中…")
-    items = collect_all(config)
-    print(f"■ 合計 {len(items)} 件")
+    now = datetime.now(JST)
+    feed_cfg = config.get("my_feed") or {}
     summary_cfg = config.get("summary") or {}
-    if items and summary_cfg.get("enabled", True):
+    page_url = os.getenv("FEED_URL") or (config.get("page") or {}).get("url") or feed_cfg.get("page_url")
+
+    feed = []
+    if feed_cfg.get("enabled"):
+        print("■ マイフィード収集中…")
+        feed = collect_my_feed(feed_cfg)
+        print(f"■ マイフィード {len(feed)} 件")
+
+    print("■ ニュース収集中…")
+    news = collect_all(config)
+    print(f"■ ニュース {len(news)} 件")
+
+    path = feed_page.write(news, feed, config)
+    print(f"■ ページを生成 → {path}")
+
+    if news and summary_cfg.get("enabled", True):
         print("■ 要約中…")
-        body = summarize(items, summary_cfg, date_label)
-    elif items:
-        print("■ 要約なしモード：見出しとURLを並べます")
-        body = format_headlines(items, summary_cfg)
+        body = summarize(news, summary_cfg, now.strftime("%Y/%m/%d"))
+    elif news:
+        body = format_line(news, summary_cfg, config.get("genres"), page_url)
     else:
-        body = "今日は新しい情報がありませんでした。"
-    message = f"📰 デイリーダイジェスト {date_label}\n\n{body}{feed_note}{issues_text()}"
+        body = "今日は新しいニュースがありませんでした。"
+
+    link = ""
+    if page_url:
+        counts = f"ニュース{len(news)}件" + (f"・マイフィード{len(feed)}件" if feed_cfg.get("enabled") else "")
+        link = f"\n\n▶ 全部見る（{counts}）\n{page_url}"
+
+    message = f"📰 デイリーダイジェスト {now:%m/%d}\n\n{body}{link}{issues_text()}"
 
     if dry_run:
         print("\n" + "=" * 40 + "\n" + message + "\n" + "=" * 40)

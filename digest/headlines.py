@@ -1,54 +1,64 @@
-"""要約なしモード：集めた記事を「見出し＋URL」の一覧にする（Claude API を使わないので無料）。
+"""要約なしモード（Claude API を使わないので無料）と、ジャンル分けの共通処理。
 
-ソースごとに上から headlines_per_source 件だけ並べる。
-Googleニュースは記事URLが非常に長いので、記事ごとのURLは出さず、検索結果ページへのリンクを1本だけ付ける。
-LINEは吹き出し5つ（1つ約4800字）までなので、max_chars を超えそうなソースは丸ごと省き、末尾にその旨を書く。
+LINEには「ジャンルごとに数件の見出し」だけを送り、全部はページ（site/index.html）で見る。
 """
 
 from __future__ import annotations
 
-TITLE_CHARS = 80  # SNS投稿など、本文を見出し代わりにするときの長さ
+OTHER = "その他"
+LINE_TITLE_CHARS = 40  # LINEで1行に収まりやすい長さ
 
 
-def _headline(it):
-    title = it["title"]
-    # Bluesky・Instagram はタイトルが「@名前（♥数）」なので、本文の頭を添える
-    if title.startswith("@") and it["text"]:
-        body = it["text"].replace("\n", " ")
-        if len(body) > TITLE_CHARS:
-            body = body[:TITLE_CHARS] + "…"
-        title = f"{title} {body}"
-    return title
-
-
-def format_headlines(items, cfg):
-    per_source = cfg.get("headlines_per_source", 5)
-    max_chars = cfg.get("headlines_max_chars", 12000)
-
+def group_by_genre(items, genres):
+    """[(ジャンル名, [item, ...]), ...] を config の genres の順で返す。未指定は「その他」に入れて最後に。"""
+    order = list(genres or [])
     groups: dict[str, list] = {}
-    for it in items:  # 収集した順（各ソースの並び順）を保つ
-        groups.setdefault(it["source"], []).append(it)
+    for it in items:
+        g = it.get("genre") or OTHER
+        if g not in order:
+            order.append(g)
+        groups.setdefault(g, []).append(it)
+    return [(g, groups[g]) for g in order if g in groups]
 
-    blocks, skipped, total = [], [], 0
-    for source, group in groups.items():
-        # source_url があるソース（Googleニュース）は、記事ごとのURLを省き一覧へのリンクを1本だけ付ける
-        source_url = group[0].get("source_url")
-        lines = [f"【{source}】"]
-        for it in group[:per_source]:
-            lines.append(f"・{_headline(it)}")
-            if it["url"] and not source_url:
+
+def pick_mixed(items, n):
+    """ソースが偏らないように、各ソースの上から順に1件ずつ交互に n 件選ぶ。"""
+    by_source: dict[str, list] = {}
+    for it in items:
+        by_source.setdefault(it["source"], []).append(it)
+    picked, rnd = [], 0
+    while len(picked) < n and any(len(v) > rnd for v in by_source.values()):
+        for v in by_source.values():
+            if len(v) > rnd and len(picked) < n:
+                picked.append(v[rnd])
+        rnd += 1
+    return picked
+
+
+def _short(title, n=LINE_TITLE_CHARS):
+    title = title.replace("\n", " ")
+    return title if len(title) <= n else title[:n] + "…"
+
+
+def _line_title(it):
+    title = it["title"]
+    # Bluesky・Instagram はタイトルが「@名前（♥数）」なので、本文の頭を使う
+    if title.startswith("@") and it["text"]:
+        title = f"{title.split('（')[0]} {it['text']}"
+    return _short(title)
+
+
+def format_line(items, cfg, genres, page_url):
+    """LINE用の短い本文。page_url が無いときだけ、記事ごとのURLを付ける。"""
+    per_genre = cfg.get("line_items_per_genre", 3)
+    blocks = []
+    for genre, group in group_by_genre(items, genres):
+        lines = [f"【{genre}】"]
+        for it in pick_mixed(group, per_genre):
+            lines.append(f"・{_line_title(it)}")
+            if not page_url and it["url"] and not it.get("source_url"):
                 lines.append(f"  {it['url']}")
-        if len(group) > per_source:
-            lines.append(f"  （ほか {len(group) - per_source} 件）")
-        if source_url:
-            lines.append(f"  ▶ 一覧を開く {source_url}")
-        block = "\n".join(lines)
-        if total + len(block) > max_chars:
-            skipped.append(source)
-            continue
-        blocks.append(block)
-        total += len(block) + 2
-
-    if skipped:
-        blocks.append("※長くなるため省略したソース: " + "、".join(skipped))
+        if len(group) > per_genre:
+            lines.append(f"  ほか {len(group) - per_genre} 件")
+        blocks.append("\n".join(lines))
     return "\n\n".join(blocks)

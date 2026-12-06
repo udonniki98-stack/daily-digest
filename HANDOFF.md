@@ -45,7 +45,8 @@ GitHub Actions（cron：毎朝8時 JST = 23:00 UTC）
 | `digest/summarize.py` | Messages API を `requests` で直接呼ぶ（SDKは不使用） |
 | `digest/line.py` | 段落の区切りで分割し、最大5吹き出しで1リクエスト送信 |
 | `.github/workflows/daily-digest.yml` | 定期実行と手動実行（dry_run の入力あり） |
-| `digest/feed_page.py` | マイフィードのHTMLを生成（アカウントごとに新しい順、最後に「今日はここまで」） |
+| `digest/feed_page.py` | ダッシュボードページを生成（ニュースをジャンル別に＋マイフィード、最後に「今日はここまで」） |
+| `digest/headlines.py` | ジャンル分けの共通処理と、LINE用の短い本文（要約なしモード） |
 | `README.md` | 利用者向けのセットアップ手順 |
 | `requirements.txt` | requests / feedparser / PyYAML のみ |
 
@@ -108,6 +109,10 @@ GitHub Actions（cron：毎朝8時 JST = 23:00 UTC）
 - [x] 要約なしモードを追加（2026-12-06）：`summary.enabled: false`（初期値）で Claude API を使わず `digest/headlines.py` が「【ソース】・見出し＋URL」を作る。dry-run で確認済み。費用ゼロで運用するため
 - [ ] Googleニュースのリンクがとても長い（1本200字前後）。要約なしモードでは見た目に直結するので、元記事URLへの解決か短縮を検討
 - [x] LINE送信の本番テスト（2026-12-06）：ローカルから `python main.py` で送信し、スマホに届いた
+- [x] ダッシュボード化（2026-12-06）：`feed_page.py` を「ニュース（ジャンル別・新しい順・上限 `page.items_per_genre`）＋マイフィード」の1ページに作り替えた。上部にジャンルごとの件数ボタン（sticky）。LINEは `headlines.format_line()` でジャンルごとに見出し3件（ソースが偏らないよう交互に選ぶ）＋ページへのリンク1本（約470字）。ページURLがないときだけ記事URLをLINEに付ける
+  - ジャンルは `config.genres` の順。各ソースの `genre:`（Googleニュースは `{keyword, genre}`、RSSはフィードごと、他はセクション単位）。アイテムの任意キー `genre` / `publisher`（Googleニュースの「 - 媒体名」を分けたもの）
+  - YouTube / Instagram はマイフィード側だけで扱い、ニュース側（`youtube` / `instagram`）はオフ
+  - 重複除去を「URL」に加えて「見出しの先頭25字（末尾の（媒体名）と記号を除く）」でも行う
 - [ ] 未確認：要約（`ANTHROPIC_API_KEY` が必要）、Bluesky検索（アプリパスワードが必要）、マイフィード（アカウント未登録で0件）
 - [ ] 件数が多いとプロンプトが長くなる。`max_items_per_source` とソース数でコストを調整する
 - [ ] GitHub の定期実行は、リポジトリに60日間変更がないと止まる。cron は数分〜数十分遅れることもある

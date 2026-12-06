@@ -3,36 +3,46 @@
 #  使わないソースは enabled: false にするだけでOK
 # ===========================================
 
-# 何時間前までの情報を集めるか
+# 何時間前までのニュースを集めるか
 lookback_hours: 24
 
-# 1ソースあたりの最大件数（多すぎると要約が雑になる＆API料金が増える）
+# 1ソースあたりの最大件数
 max_items_per_source: 15
 
-# 要約の設定
+# ジャンル（ページとLINEはこの順に並ぶ）。各ソースの genre: にここの名前を書く
+genres:
+  - AI
+  - 経済
+  - 心理学
+
+# ---------- ページ（ニュース＋マイフィードのダッシュボード） ----------
+# GitHub Pages に公開される1枚のページ。LINEには短い見出しと、このページへのリンクだけが届く
+page:
+  title: デイリーダイジェスト
+  items_per_genre: 15           # ページに載せる、1ジャンルあたりの最大件数（新しい順）
+  url: ""                       # ページのURL。Actions の Variables「FEED_URL」に入れていれば空のままでOK
+
+# ---------- LINE に送る本文 ----------
 summary:
-  # false = AIで要約せず「見出し＋URL」だけを送る（無料。ANTHROPIC_API_KEY 不要）
+  # false = AIで要約せず、ジャンルごとに見出しを数件だけ送る（無料。ANTHROPIC_API_KEY 不要）
   # true  = Claude API で要約する（有料。下の model / interests / max_chars を使う）
   enabled: false
-  headlines_per_source: 5         # 要約なしのとき、1ソースあたり何件並べるか
-  model: claude-sonnet-5-5        # 安くしたいなら claude-haiku-5-5
+  line_items_per_genre: 3       # 要約なしのとき、LINEに載せる1ジャンルあたりの見出し数
+  model: claude-sonnet-5-5      # 安くしたいなら claude-haiku-5-5
   # 要約のときにClaudeへ伝える「自分の関心」。ここを書き込むほど精度が上がる
   interests: |
     - AI・生成AIの動向
     - 経済ニュース・マーケットの重要トピック
     - 心理学（研究・新しい知見）
-  max_chars: 3500                 # LINEで読みやすい長さ
+  max_chars: 3500
 
-# ---------- マイフィード（自分専用ページ） ----------
-# ここに書いたアカウントの新着「だけ」を1枚のページにまとめる。
-# おすすめ欄なし・最後は「今日はここまで」で終わる。
+# ---------- マイフィード（ページの下半分） ----------
+# ここに書いたアカウントの新着「だけ」を載せる。おすすめ欄なし。
 # YouTubeはページ内で再生できるので、YouTubeアプリやトップページを開かずに済む。
 my_feed:
   enabled: true
-  title: マイフィード
   days: 3                       # 直近何日分を載せるか
   max_items_per_account: 5      # 1アカウントあたりの最大件数（少ないほど見すぎ防止）
-  page_url: ""                  # GitHub Pages のURL（例: https://ユーザー名.github.io/リポジトリ名/）を入れるとLINEにリンクが付く
   exclude_shorts: true          # YouTubeのショート動画を載せない（見すぎ防止）
   youtube:
     - name: CANDY TUNE            # https://www.youtube.com/@candy_tune
@@ -61,45 +71,43 @@ my_feed:
 google_news:
   enabled: true
   keywords:
-    # AI関連
-    - 生成AI
-    - Claude
-    # 経済ニュース
-    - 日経平均
-    - 日本経済
-    # 心理学
-    - 心理学
+    - {keyword: 生成AI, genre: AI}
+    - {keyword: Claude, genre: AI}
+    - {keyword: 日経平均, genre: 経済}
+    - {keyword: 日本経済, genre: 経済}
+    - {keyword: 心理学, genre: 心理学}
 
 # 好きなRSSフィード（ニュースサイト・ブログ・はてブ・Qiita・note など）
 rss:
   enabled: true
   feeds:
-    # AI関連
     - name: ITmedia AI+
       url: https://rss.itmedia.co.jp/rss/2.0/aiplus.xml
+      genre: AI
     - name: はてブ テクノロジー
       url: https://b.hatena.ne.jp/hotentry/it.rss
-    # 経済ニュース
+      genre: AI
     - name: NHK 経済
       url: https://www.nhk.or.jp/rss/news/cat5.xml
+      genre: 経済
     - name: はてブ 経済
       url: https://b.hatena.ne.jp/hotentry/economics.rss
+      genre: 経済
     # - name: NHK 主要ニュース
     #   url: https://www.nhk.or.jp/rss/news/cat0.xml
-    # - name: note の特定クリエイター
-    #   url: https://note.com/ユーザー名/rss
-    # - name: Qiita トレンド
-    #   url: https://qiita.com/popular-items/feed
+    #   genre: その他
 
-# Hacker News のトップ（APIキー不要）
+# Hacker News のトップ（英語・APIキー不要）
 hackernews:
   enabled: true
   min_points: 100
+  genre: AI
 
-# ---------- SNS ----------
-# Bluesky（キーワード検索はアプリパスワードが必要／アカウント指定は不要）
+# ---------- SNS（キーワードで集めるもの） ----------
+# Bluesky（キーワード検索はアプリパスワードが必要）
 bluesky:
   enabled: true
+  genre: AI
   search_queries:
     - 生成AI
   accounts:
@@ -112,28 +120,13 @@ reddit:
     - technology
     - LocalLLaMA
 
-# YouTube チャンネルの新着動画（APIキー不要。チャンネルIDを指定）
+# YouTube / Instagram は「マイフィード」に載せているので、ニュース側ではオフ
+# （オンにすると、ニュースの「その他」にも同じ動画・投稿が並ぶ）
 youtube:
-  enabled: true
-  exclude_shorts: true            # ショート動画を除く（URLに /shorts/ を含むもの）
-  channels:
-    - name: CANDY TUNE            # https://www.youtube.com/@candy_tune
-      channel_id: UCU0PgOXf0lxzVxN2TLzMJkw
-    - name: 原宿てれび。          # https://www.youtube.com/@haratele
-      channel_id: UC7yCzOHs-W08iWbNc2y8lCw
+  enabled: false
+  exclude_shorts: true
+  channels: []
 
-# Instagram（自分のビジネス/クリエイターアカウント＋Metaのトークンが必要）
-# 取得できるのは「ビジネス/クリエイターアカウント」の投稿のみ
 instagram:
-  enabled: true                   # トークン未設定のあいだは skip される（エラーにはならない）
-  usernames:
-    - __nchisan__
-    - nattanntan
-    - miyano_shizuka
-    - kirihara_mizuki
-    - murakawabibiann
-    - kotomi_5chan
-    - rinomaru_
-    - am1026_official
-    - candy__tune
-    - fruits_zipper
+  enabled: false
+  usernames: []
