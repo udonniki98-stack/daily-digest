@@ -1,0 +1,63 @@
+name: Daily Digest
+
+on:
+  schedule:
+    # 毎朝8時(JST) = 前日23時(UTC)。GitHub側の混雑で数分〜数十分遅れることがあります
+    - cron: "0 23 * * *"
+  workflow_dispatch:        # Actionsタブから手動実行もできる
+    inputs:
+      dry_run:
+        description: "LINEに送らずログに表示するだけ"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  pages: write       # マイフィードを GitHub Pages に公開するため
+  id-token: write
+
+concurrency:
+  group: daily-digest
+  cancel-in-progress: false
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Run digest
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          LINE_CHANNEL_ACCESS_TOKEN: ${{ secrets.LINE_CHANNEL_ACCESS_TOKEN }}
+          LINE_USER_ID: ${{ secrets.LINE_USER_ID }}
+          BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
+          BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          FEED_URL: ${{ vars.FEED_URL }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+        run: python main.py
+
+      # マイフィード（site/index.html）を GitHub Pages に公開
+      - name: Upload page
+        if: hashFiles('site/index.html') != ''
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Deploy page
+        id: deploy
+        if: hashFiles('site/index.html') != ''
+        uses: actions/deploy-pages@v4
