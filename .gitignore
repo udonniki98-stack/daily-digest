@@ -1,0 +1,13 @@
+# Python の作業環境（PCごとに作るのでアップロードしない）
+.venv/
+__pycache__/
+*.pyc
+
+# 実行するたびに生成されるページ（GitHub Actions が毎回作り直す）
+site/
+
+# 秘密情報（万一置いても上がらないように）
+.env
+.env.*
+*.env
+.envrc
