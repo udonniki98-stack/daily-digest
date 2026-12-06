@@ -1,0 +1,139 @@
+# ===========================================
+#  デイリーダイジェスト設定ファイル
+#  使わないソースは enabled: false にするだけでOK
+# ===========================================
+
+# 何時間前までの情報を集めるか
+lookback_hours: 24
+
+# 1ソースあたりの最大件数（多すぎると要約が雑になる＆API料金が増える）
+max_items_per_source: 15
+
+# 要約の設定
+summary:
+  # false = AIで要約せず「見出し＋URL」だけを送る（無料。ANTHROPIC_API_KEY 不要）
+  # true  = Claude API で要約する（有料。下の model / interests / max_chars を使う）
+  enabled: false
+  headlines_per_source: 5         # 要約なしのとき、1ソースあたり何件並べるか
+  model: claude-sonnet-5-5        # 安くしたいなら claude-haiku-5-5
+  # 要約のときにClaudeへ伝える「自分の関心」。ここを書き込むほど精度が上がる
+  interests: |
+    - AI・生成AIの動向
+    - 経済ニュース・マーケットの重要トピック
+    - 心理学（研究・新しい知見）
+  max_chars: 3500                 # LINEで読みやすい長さ
+
+# ---------- マイフィード（自分専用ページ） ----------
+# ここに書いたアカウントの新着「だけ」を1枚のページにまとめる。
+# おすすめ欄なし・最後は「今日はここまで」で終わる。
+# YouTubeはページ内で再生できるので、YouTubeアプリやトップページを開かずに済む。
+my_feed:
+  enabled: true
+  title: マイフィード
+  days: 3                       # 直近何日分を載せるか
+  max_items_per_account: 5      # 1アカウントあたりの最大件数（少ないほど見すぎ防止）
+  page_url: ""                  # GitHub Pages のURL（例: https://ユーザー名.github.io/リポジトリ名/）を入れるとLINEにリンクが付く
+  exclude_shorts: true          # YouTubeのショート動画を載せない（見すぎ防止）
+  youtube:
+    - name: CANDY TUNE            # https://www.youtube.com/@candy_tune
+      channel_id: UCU0PgOXf0lxzVxN2TLzMJkw
+    - name: 原宿てれび。          # https://www.youtube.com/@haratele
+      channel_id: UC7yCzOHs-W08iWbNc2y8lCw
+  bluesky:
+    # - example.bsky.social
+  rss:
+    # - name: 好きな人のnote
+    #   url: https://note.com/ユーザー名/rss
+  instagram:                    # IG_USER_ID / IG_ACCESS_TOKEN が必要（未設定のあいだは skip される）
+    - __nchisan__
+    - nattanntan
+    - miyano_shizuka
+    - kirihara_mizuki
+    - murakawabibiann
+    - kotomi_5chan
+    - rinomaru_
+    - am1026_official
+    - candy__tune
+    - fruits_zipper
+
+# ---------- ニュース ----------
+# Googleニュースのキーワード検索（APIキー不要）
+google_news:
+  enabled: true
+  keywords:
+    # AI関連
+    - 生成AI
+    - Claude
+    # 経済ニュース
+    - 日経平均
+    - 日本経済
+    # 心理学
+    - 心理学
+
+# 好きなRSSフィード（ニュースサイト・ブログ・はてブ・Qiita・note など）
+rss:
+  enabled: true
+  feeds:
+    # AI関連
+    - name: ITmedia AI+
+      url: https://rss.itmedia.co.jp/rss/2.0/aiplus.xml
+    - name: はてブ テクノロジー
+      url: https://b.hatena.ne.jp/hotentry/it.rss
+    # 経済ニュース
+    - name: NHK 経済
+      url: https://www.nhk.or.jp/rss/news/cat5.xml
+    - name: はてブ 経済
+      url: https://b.hatena.ne.jp/hotentry/economics.rss
+    # - name: NHK 主要ニュース
+    #   url: https://www.nhk.or.jp/rss/news/cat0.xml
+    # - name: note の特定クリエイター
+    #   url: https://note.com/ユーザー名/rss
+    # - name: Qiita トレンド
+    #   url: https://qiita.com/popular-items/feed
+
+# Hacker News のトップ（APIキー不要）
+hackernews:
+  enabled: true
+  min_points: 100
+
+# ---------- SNS ----------
+# Bluesky（キーワード検索はアプリパスワードが必要／アカウント指定は不要）
+bluesky:
+  enabled: true
+  search_queries:
+    - 生成AI
+  accounts:
+    # - example.bsky.social
+
+# Reddit（APIキー不要。GitHubからのアクセスが弾かれる日もあります）
+reddit:
+  enabled: false
+  subreddits:
+    - technology
+    - LocalLLaMA
+
+# YouTube チャンネルの新着動画（APIキー不要。チャンネルIDを指定）
+youtube:
+  enabled: true
+  exclude_shorts: true            # ショート動画を除く（URLに /shorts/ を含むもの）
+  channels:
+    - name: CANDY TUNE            # https://www.youtube.com/@candy_tune
+      channel_id: UCU0PgOXf0lxzVxN2TLzMJkw
+    - name: 原宿てれび。          # https://www.youtube.com/@haratele
+      channel_id: UC7yCzOHs-W08iWbNc2y8lCw
+
+# Instagram（自分のビジネス/クリエイターアカウント＋Metaのトークンが必要）
+# 取得できるのは「ビジネス/クリエイターアカウント」の投稿のみ
+instagram:
+  enabled: true                   # トークン未設定のあいだは skip される（エラーにはならない）
+  usernames:
+    - __nchisan__
+    - nattanntan
+    - miyano_shizuka
+    - kirihara_mizuki
+    - murakawabibiann
+    - kotomi_5chan
+    - rinomaru_
+    - am1026_official
+    - candy__tune
+    - fruits_zipper
